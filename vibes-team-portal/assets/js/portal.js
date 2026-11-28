@@ -591,6 +591,20 @@
       const rows = await load('tasks', true);
       const columns = [['todo', 'To do'], ['in_progress', 'In progress'], ['review', 'Waiting review'], ['done', 'Done']];
       view.innerHTML = `<section class="vtp-page">${pageHead(state.boot.capabilities.manageTasks ? 'Tasks' : 'My tasks', state.boot.capabilities.manageTasks ? 'Assign work, track progress and receive completion notifications.' : 'Only tasks assigned to you appear here.', state.boot.capabilities.manageTasks ? '<button class="vtp-btn primary" data-open="task">＋ Create task</button>' : '')}<div class="vtp-board">${columns.map(([status, label]) => `<section class="vtp-column"><h3>${label}<span>${rows.filter(task => task.status === status).length}</span></h3>${rows.filter(task => task.status === status).map(taskCard).join('') || empty('Nothing here')}</section>`).join('')}</div></section>`;
+      // Deep link from a task-assigned notification (web bell, or the
+      // desktop app) — #tasks?task=123 scrolls to and highlights that
+      // card, and opens its comment thread so the detail is right there.
+      const wantedId = new URLSearchParams(location.hash.split('?')[1] || '').get('task');
+      if (wantedId) {
+        const card = document.getElementById(`vtp-task-${wantedId}`);
+        if (card) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          card.classList.add('vtp-task-highlight');
+          setTimeout(() => card.classList.remove('vtp-task-highlight'), 4000);
+        }
+        const task = rows.find((row) => String(row.id) === String(wantedId));
+        if (task) taskCommentsDrawer(task);
+      }
     },
 
     announcements: async () => {
@@ -810,7 +824,7 @@
     const onTimeChip = (task.submitted_at && task.due_date)
       ? (String(task.submitted_at).slice(0, 10) <= task.due_date ? chip('Delivered on time', 'green') : chip('Delivered late', 'coral'))
       : '';
-    return `<article class="vtp-task">
+    return `<article class="vtp-task" id="vtp-task-${task.id}">
       <div class="vtp-card-head"><span class="vtp-task-id">ID ${task.id} · ${esc(task.task_number || 'No number')}</span>${chip(task.status, task.status === 'done' ? 'green' : task.status === 'review' ? 'amber' : '')}</div>
       <h4>${esc(task.title)}</h4>
       <dl class="vtp-task-details"><div><dt>Client</dt><dd>${esc(task.client_name || task.project_name || 'Internal')}</dd></div><div><dt>Service</dt><dd>${esc(task.service_label || 'Custom')} · Qty ${Number(task.service_quantity || 1)}</dd></div><div><dt>Assigned to</dt><dd>${esc(task.assignee_name || state.boot.user.name)}</dd></div><div><dt>Cycle</dt><dd>${esc(task.delivery_month || task.service_term || 'once')}</dd></div><div><dt>Due</dt><dd>${fmt(task.due_date)}${durationLabel ? ` · ${esc(durationLabel)}` : ''}</dd></div><div><dt>Priority</dt><dd>${esc(task.priority)}</dd></div></dl>
@@ -1159,7 +1173,7 @@
     $('#vtp-unread').classList.remove('show');
     const targetFor = item => {
       if (item.object_type === 'leave' || String(item.type || '').startsWith('leave_')) return '#leave';
-      if (item.object_type === 'task' || String(item.type || '').startsWith('task_')) return '#tasks';
+      if (item.object_type === 'task' || String(item.type || '').startsWith('task_')) return `#tasks?task=${item.object_id}`;
       if (item.object_type === 'inquiry' || String(item.type || '').includes('inquiry')) return '#inquiries';
       if (item.object_type === 'quotation' || String(item.type || '').includes('quotation')) return '#quotations';
       if (item.object_type === 'invoice' || String(item.type || '').includes('invoice')) return '#invoices';

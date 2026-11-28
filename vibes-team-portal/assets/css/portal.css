@@ -692,3 +692,5 @@ body:has(.vpm-connect-page) .vpm-compose{grid-template-columns:minmax(0,1fr) 34p
 .vtp-btn.danger{color:#C0392B;border-color:#F3D0CC}
 .vof-switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:#5D5670}
 .vof-switch input{width:auto;accent-color:#5B2A9A}
+.vtp-task-highlight{animation:vtp-task-pulse 1.1s ease-in-out 2;border-color:#8e58d2;box-shadow:0 0 0 3px rgba(96,51,141,.22)}
+@keyframes vtp-task-pulse{0%,100%{box-shadow:0 0 0 3px rgba(96,51,141,.22)}50%{box-shadow:0 0 0 7px rgba(96,51,141,.08)}}

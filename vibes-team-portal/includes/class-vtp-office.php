@@ -153,6 +153,18 @@ class VTP_Office {
         register_rest_route(self::NS, '/office/online', [
             'methods' => 'GET', 'callback' => [self::class, 'online_now'], 'permission_callback' => [self::class, 'require_any_office_auth'],
         ]);
+        register_rest_route(self::NS, '/office/notifications', [
+            'methods' => 'GET', 'callback' => [self::class, 'notifications'], 'permission_callback' => [self::class, 'device_auth'],
+        ]);
+        register_rest_route(self::NS, '/office/notifications/(?P<id>\d+)/ack', [
+            'methods' => 'POST', 'callback' => [self::class, 'notification_ack'], 'permission_callback' => [self::class, 'device_auth'],
+        ]);
+        register_rest_route(self::NS, '/office/tasks', [
+            'methods' => 'GET', 'callback' => [self::class, 'my_tasks'], 'permission_callback' => [self::class, 'device_auth'],
+        ]);
+        register_rest_route(self::NS, '/office/tasks/(?P<id>\d+)/accept', [
+            'methods' => 'POST', 'callback' => [self::class, 'accept_task_route'], 'permission_callback' => [self::class, 'device_auth'],
+        ]);
         register_rest_route(self::NS, '/office/employees', [
             'methods' => 'GET', 'callback' => [self::class, 'employees_list'], 'permission_callback' => [self::class, 'manage_office'],
         ]);
@@ -544,6 +556,146 @@ class VTP_Office {
             ];
         }
         return rest_ensure_response(['employees' => $out]);
+    }
+
+    /** Mirrors portal.js's own `targetFor()` so a notification opens to the
+     *  same place from the desktop app as it would from the web bell. Kept
+     *  as the one source of truth the device can just consume as data,
+     *  instead of guessing the portal's routes itself. */
+    private static function notification_portal_path(string $type, string $object_type, int $object_id): string {
+        if ($object_type === 'leave' || strpos($type, 'leave_') === 0) return '#leave';
+        if ($object_type === 'task' || strpos($type, 'task_') === 0) return '#tasks?task=' . $object_id;
+        if ($object_type === 'inquiry' || strpos($type, 'inquiry') !== false) return '#inquiries';
+        if ($object_type === 'quotation' || strpos($type, 'quotation') !== false) return '#quotations';
+        if ($object_type === 'invoice' || strpos($type, 'invoice') !== false) return '#invoices';
+        if ($object_type === 'project' || strpos($type, 'project') !== false) return '#projects';
+        if ($object_type === 'announcement' || strpos($type, 'announcement') !== false) return '#announcements';
+        return '#dashboard';
+    }
+
+    /** Lets the desktop app poll for anything in the portal this employee
+     *  hasn't seen yet — a task assignment, a leave decision, a published
+     *  announcement, whatever already lands in their notification bell —
+     *  so it can pop a native OS notification for it. Reuses the same
+     *  notifications table the web bell reads; "unseen" here means
+     *  is_read=0, the exact same flag the bell uses, which is what makes
+     *  this naturally cover a task assigned while the employee was fully
+     *  offline: it just stays unread until they see it somewhere, web or
+     *  desktop. This endpoint itself never marks anything read — only
+     *  opening the web bell, or clicking a notification here (see
+     *  notification_ack()), does that — so polling it is side-effect free
+     *  and safe to call as often as we like. */
+    public static function notifications(WP_REST_Request $request) {
+        global $wpdb;
+        $user_id = self::current_office_user($request);
+        $n = self::table('notifications');
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT id, type, object_type, object_id, title, body, created_at
+             FROM {$n}
+             WHERE user_id = %d AND is_read = 0
+             ORDER BY created_at ASC
+             LIMIT 50",
+            $user_id
+        ), ARRAY_A) ?: [];
+
+        $items = [];
+        foreach ($rows as $row) {
+            $type = (string) $row['type'];
+            $object_type = (string) ($row['object_type'] ?? '');
+            $object_id = (int) ($row['object_id'] ?? 0);
+            $items[] = [
+                'id' => (int) $row['id'],
+                'type' => $type,
+                'objectType' => $object_type,
+                'objectId' => $object_id,
+                'title' => (string) $row['title'],
+                'body' => (string) $row['body'],
+                'createdAt' => $row['created_at'],
+                'portalPath' => self::notification_portal_path($type, $object_type, $object_id),
+            ];
+        }
+
+        return rest_ensure_response(['items' => $items]);
+    }
+
+    /** Called when the employee clicks a notification in the desktop app:
+     *  marks it read (so the web bell's unread count stays in sync) and,
+     *  if it's a brand-new task assignment, counts opening it as starting
+     *  the task — the same "todo -> in_progress" transition the web
+     *  portal's own "Start task" button makes. */
+    public static function notification_ack(WP_REST_Request $request) {
+        global $wpdb;
+        $user_id = self::current_office_user($request);
+        $id = (int) $request['id'];
+        $n = self::table('notifications');
+        $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$n} WHERE id=%d AND user_id=%d", $id, $user_id), ARRAY_A);
+        if (!$row) return self::error('not_found', 'Notification not found.', 404);
+
+        $wpdb->update($n, ['is_read' => 1], ['id' => $id]);
+
+        $task_accepted = false;
+        if ((string) $row['object_type'] === 'task' && (int) $row['object_id'] > 0) {
+            $task_accepted = self::accept_task((int) $row['object_id'], $user_id);
+        }
+        return rest_ensure_response(['acknowledged' => true, 'taskAccepted' => $task_accepted]);
+    }
+
+    /** Shared by notification_ack() and the explicit office/tasks/{id}/accept
+     *  endpoint. Only ever moves a task the employee's own, and only out of
+     *  'todo' — same restriction the web portal's employee-facing "Start
+     *  task" button already enforces, just reachable from the device token
+     *  instead of a logged-in cookie session. */
+    private static function accept_task(int $task_id, int $user_id): bool {
+        global $wpdb;
+        $t = self::table('tasks');
+        $task = $wpdb->get_row($wpdb->prepare("SELECT id, status FROM {$t} WHERE id=%d AND assignee_id=%d", $task_id, $user_id));
+        if (!$task || $task->status !== 'todo') return false;
+        $wpdb->update($t, ['status' => 'in_progress', 'updated_at' => current_time('mysql')], ['id' => $task_id]);
+        return true;
+    }
+
+    /** The employee's own tasks, grouped client-side into new / in progress
+     *  / completed — this is what lets Vibes HQ show a task list of its
+     *  own instead of only ever popping a one-off notification. */
+    public static function my_tasks(WP_REST_Request $request) {
+        global $wpdb;
+        $user_id = self::current_office_user($request);
+        $t = self::table('tasks');
+        $p = self::table('projects');
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT t.id, t.task_number, t.title, t.description, t.status, t.priority,
+                    t.due_date, t.client_name, p.name project_name
+             FROM {$t} t LEFT JOIN {$p} p ON p.id = t.project_id
+             WHERE t.assignee_id = %d
+             ORDER BY FIELD(t.status,'in_progress','todo','review','done'), t.due_date ASC",
+            $user_id
+        ), ARRAY_A) ?: [];
+
+        $out = [];
+        foreach ($rows as $row) {
+            $out[] = [
+                'id' => (int) $row['id'],
+                'taskNumber' => (string) ($row['task_number'] ?? ''),
+                'title' => (string) $row['title'],
+                'description' => (string) ($row['description'] ?? ''),
+                'status' => (string) $row['status'],
+                'priority' => (string) ($row['priority'] ?? ''),
+                'dueDate' => $row['due_date'] ?: null,
+                'clientName' => (string) ($row['client_name'] ?: ($row['project_name'] ?? '')),
+            ];
+        }
+
+        return rest_ensure_response($out);
+    }
+
+    /** POST /office/tasks/{id}/accept — explicit "open/accept" action from
+     *  the in-app task list (notification_ack() covers the "click the
+     *  notification itself" path; this covers clicking a task card). */
+    public static function accept_task_route(WP_REST_Request $request) {
+        $user_id = self::current_office_user($request);
+        $id = (int) $request['id'];
+        $accepted = self::accept_task($id, $user_id);
+        return rest_ensure_response(['accepted' => $accepted]);
     }
 
     // ----------------------------- cleanup -----------------------------

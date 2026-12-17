@@ -2473,6 +2473,13 @@
       more.innerHTML = '<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></i><span>Menu</span>';
       nav.after(more);
     }
+    let backdrop = document.querySelector('.vtp-nav-backdrop');
+    if (!backdrop) {
+      backdrop = document.createElement('div');
+      backdrop.className = 'vtp-nav-backdrop';
+      backdrop.setAttribute('aria-hidden', 'true');
+      app.insertBefore(backdrop, nav.closest('.vtp-sidebar') || nav);
+    }
     const label = () => nav.querySelectorAll('a').forEach(link => {
       const text = (link.querySelector('span') || link).textContent.trim();
       if (text && !link.title) { link.title = text; link.setAttribute('aria-label', text); }
@@ -2488,9 +2495,41 @@
       more.setAttribute('aria-expanded', String(open));
     });
     nav.addEventListener('click', event => { if (event.target.closest('a')) close(); });
+    backdrop.addEventListener('click', close);
     document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
     if (window.VTPR) { window.VTPR.watch(label); window.VTPR.onHashChange(close); }
     else { window.addEventListener('hashchange', label); window.addEventListener('hashchange', close); }
+
+    // Swipe down on the open sheet to dismiss it, like a native bottom sheet.
+    // Only takes over the gesture once the list is already scrolled to its top,
+    // so swiping up to scroll the menu itself still works normally.
+    let dragStartY = null, dragDy = 0, dragging = false;
+    const resetSheet = () => { nav.style.transition = ''; nav.style.transform = ''; };
+    nav.addEventListener('touchstart', event => {
+      if (!app.classList.contains('vtp-nav-open') || nav.scrollTop > 0) { dragStartY = null; return; }
+      dragStartY = event.touches[0].clientY; dragDy = 0; dragging = false;
+    }, { passive: true });
+    nav.addEventListener('touchmove', event => {
+      if (dragStartY == null) return;
+      const dy = event.touches[0].clientY - dragStartY;
+      if (dy <= 0) return; // only downward drags close it; upward stays as normal scroll
+      dragging = true; dragDy = dy;
+      nav.style.transition = 'none';
+      nav.style.transform = `translateY(${dy}px)`;
+      event.preventDefault();
+    }, { passive: false });
+    const endDrag = () => {
+      if (!dragging) { dragStartY = null; return; }
+      dragging = false; dragStartY = null;
+      nav.style.transition = '';
+      if (dragDy > 70) { nav.style.transform = 'translateY(100%)'; setTimeout(() => { close(); resetSheet(); }, 160); }
+      else { nav.style.transform = ''; }
+      dragDy = 0;
+    };
+    nav.addEventListener('touchend', endDrag);
+    nav.addEventListener('touchcancel', endDrag);
+    if (window.VTPR) window.VTPR.onHashChange(resetSheet); else window.addEventListener('hashchange', resetSheet);
+    more && more.addEventListener('click', resetSheet);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
 })();

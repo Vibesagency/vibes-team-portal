@@ -160,7 +160,8 @@
 .vpc-badges{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
 .vpc-pill{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:999px}
 .vpc-pill.pri-High{background:#FBE9EA;color:#B4232F}.vpc-pill.pri-Medium{background:#FBF2DC;color:#8F6300}.vpc-pill.pri-Low{background:#ECEFF3;color:#5D6B7A}
-.vpc-pill.new{background:#E3F3EA;color:#1F7A4D}.vpc-pill.plat{background:var(--vpc-accent-soft);color:var(--vpc-accent)}.vpc-pill.tender{background:#FDEEE9;color:#B34A2F}.vpc-pill.warn{background:#FBF2DC;color:#8F6300}
+.vpc-pill.new{background:#E3F3EA;color:#1F7A4D}.vpc-pill.plat{background:var(--vpc-accent-soft);color:var(--vpc-accent)}.vpc-pill.tender{background:#FDEEE9;color:#B34A2F}.vpc-pill.warn{background:#FBF2DC;color:#8F6300}.vpc-pill.svc{background:#EAF1FB;color:#2F5F9B}
+.vpc-chip small{margin-left:4px;opacity:.65;font-weight:600}
 .vpc-k{display:block;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--vpc-muted);font-weight:700;margin-bottom:3px}
 .vpc select{font:inherit;font-size:13px;padding:7px 12px;border:1px solid var(--vpc-line);border-radius:999px;background:#fff;min-height:36px;max-width:190px}
 .vpc-col{display:grid;gap:12px;align-content:start;min-width:0}.vpc-col p{margin:2px 0 0}

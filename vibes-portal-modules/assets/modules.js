@@ -506,7 +506,7 @@ window.__VPM_MODULES_PRESENT__ = true;
   }
 async function renderCRM() {
     // 2026-11: Prospects CRM — research-agent leads, public requests, and search settings.
-    const S = window.__vpcState || (window.__vpcState = { tab: 'prospects', sector: 'All', pri: 'Any priority', q: '', onlyEmail: false, onlyNew: false, rType: 'All', rPlat: 'All platforms', rOpen: false, open: new Set() });
+    const S = window.__vpcState || (window.__vpcState = { tab: 'prospects', sector: 'All', pri: 'Any priority', q: '', onlyEmail: false, onlyNew: false, rType: 'All', rPlat: 'All platforms', rService: 'All services', rOpen: false, open: new Set() });
     try { const saved = localStorage.getItem('vpcTab'); if (saved && !S.loaded) S.tab = saved; } catch (e) {}
     S.loaded = true;
     loading('Opening CRM…');
@@ -554,17 +554,23 @@ async function renderCRM() {
     };
 
     const requestsView = () => {
+      const svcList = (x) => String(x.services || x.service || '').split(',').map((s) => s.trim()).filter(Boolean);
       const plats = ['All platforms', ...[...new Set(R.map((x) => x.platform).filter(Boolean))].sort()];
-      const rows = R.filter((x) => (S.rType === 'All' || x.type === S.rType) && (S.rPlat === 'All platforms' || x.platform === S.rPlat) && (!S.rOpen || (x.status || 'New') === 'New'))
+      const services = ['All services', ...[...new Set(R.flatMap(svcList))].sort()];
+      const rows = R.filter((x) => (S.rType === 'All' || x.type === S.rType) && (S.rPlat === 'All platforms' || x.platform === S.rPlat) && (S.rService === 'All services' || svcList(x).includes(S.rService)) && (!S.rOpen || (x.status || 'New') === 'New'))
         .sort((a, b) => String(b.added || '').localeCompare(String(a.added || '')) || String(a.deadline || '9').localeCompare(String(b.deadline || '9')));
       const count = (k) => R.filter((x) => (x.status || 'New') === k).length;
+      const countSvc = (s) => R.filter((x) => svcList(x).includes(s)).length;
       const card = (x) => {
         const st = x.status || 'New'; const u = safeUrl(x.url || ''); const tender = x.type === 'Open tender';
         const fact = (k, v) => v ? `<div class="vpc-fact"><span>${k}</span><span dir="auto">${esc(v)}</span></div>` : '';
-        return `<article class="vpc-card ${st === 'Won' || st === 'Not a fit' ? 'done' : ''}"><div class="vpc-req"><div class="vpc-col"><div><h3 class="vpc-req-title" dir="auto">${esc(x.title)}</h3><div class="vpc-badges"><span class="vpc-pill ${tender ? 'tender' : 'plat'}">${esc(tender ? 'Open tender' : (x.platform || 'Request'))}</span>${x.countryVerified === false ? '<span class="vpc-pill warn">Country not verified</span>' : ''}${days(x.added) < 1.5 ? '<span class="vpc-pill new">New today</span>' : ''}</div></div>${x.need ? `<div><div class="vpc-k">What they need</div><p>${esc(x.need)}</p></div>` : ''}${x.fit ? `<div class="vpc-pitch"><div class="vpc-k">How Vibes fits</div><p>${esc(x.fit)}</p></div>` : ''}<div class="vpc-actions">${u ? `<a class="vpc-btn primary" href="${esc(u)}" target="_blank" rel="noopener">Open post ↗</a><button type="button" class="vpc-btn" data-copy="url" data-id="${x.id}">Copy link</button>` : ''}</div></div><div class="vpc-facts">${fact('Posted by', x.poster)}${fact('Location', x.location)}${fact('Budget', x.budget)}${fact('Posted', x.postedAt)}${fact('Deadline', x.deadline)}${x.howToRespond ? `<small class="vpc-muted">${esc(x.howToRespond)}</small>` : ''}<label class="vpc-k" for="vpc-rs-${x.id}">Status</label><select id="vpc-rs-${x.id}" data-status="${x.id}">${['New', 'Applied', 'In talks', 'Won', 'Not a fit'].map((o) => `<option${o === st ? ' selected' : ''}>${o}</option>`).join('')}</select></div></div>${extras(x)}</article>`;
+        const svcPills = svcList(x).map((s) => `<span class="vpc-pill svc">${esc(s)}</span>`).join('');
+        return `<article class="vpc-card ${st === 'Won' || st === 'Not a fit' ? 'done' : ''}"><div class="vpc-req"><div class="vpc-col"><div><h3 class="vpc-req-title" dir="auto">${esc(x.title)}</h3><div class="vpc-badges"><span class="vpc-pill ${tender ? 'tender' : 'plat'}">${esc(tender ? 'Open tender' : (x.platform || 'Request'))}</span>${svcPills}${x.countryVerified === false ? '<span class="vpc-pill warn">Country not verified</span>' : ''}${days(x.added) < 1.5 ? '<span class="vpc-pill new">New today</span>' : ''}</div></div>${x.need ? `<div><div class="vpc-k">What they need</div><p>${esc(x.need)}</p></div>` : ''}${x.fit ? `<div class="vpc-pitch"><div class="vpc-k">How Vibes fits</div><p>${esc(x.fit)}</p></div>` : ''}<div class="vpc-actions">${u ? `<a class="vpc-btn primary" href="${esc(u)}" target="_blank" rel="noopener">Open post ↗</a><button type="button" class="vpc-btn" data-copy="url" data-id="${x.id}">Copy link</button>` : ''}</div></div><div class="vpc-facts">${fact('Posted by', x.poster)}${fact('Location', x.location)}${fact('Budget', x.budget)}${fact('Posted', x.postedAt)}${fact('Deadline', x.deadline)}${x.howToRespond ? `<small class="vpc-muted">${esc(x.howToRespond)}</small>` : ''}<label class="vpc-k" for="vpc-rs-${x.id}">Status</label><select id="vpc-rs-${x.id}" data-status="${x.id}">${['New', 'Applied', 'In talks', 'Won', 'Not a fit'].map((o) => `<option${o === st ? ' selected' : ''}>${o}</option>`).join('')}</select></div></div>${extras(x)}</article>`;
       };
       return `<div class="vpc-stats">${stat(R.length, 'Requests')}${stat(R.filter((x) => x.type !== 'Open tender' && days(x.added) < 1.5).length, 'Found today', 'ok')}${stat(R.filter((x) => x.type === 'Open tender').length, 'Open tenders', 'coral')}${stat(count('Applied'), 'Applied', 'md')}${stat(count('In talks'), 'In talks', 'blue')}${stat(count('Won'), 'Won', 'ok')}</div>
-        <div class="vpc-bar"><div class="vpc-row">${chipRow(['All', 'Request', 'Open tender'], S.rType, 'rtype')}<span class="vpc-sep"></span>${chipRow(plats, S.rPlat, 'rplat')}<span class="vpc-sep"></span><button type="button" class="vpc-chip tog" data-toggle="rOpen" aria-pressed="${S.rOpen}">Not handled yet</button><span class="vpc-count">${rows.length} of ${R.length}</span></div></div>
+        <div class="vpc-bar"><div class="vpc-row">${chipRow(['All', 'Request', 'Open tender'], S.rType, 'rtype')}<span class="vpc-sep"></span>${chipRow(plats, S.rPlat, 'rplat')}</div>
+        <div class="vpc-row"><span class="vpc-k" style="margin-right:2px">What they want:</span>${services.map((v) => `<button type="button" class="vpc-chip" data-rservice="${esc(v)}" aria-pressed="${v === S.rService}">${esc(v)}${v !== 'All services' ? ` <small>${countSvc(v)}</small>` : ''}</button>`).join('')}</div>
+        <div class="vpc-row"><button type="button" class="vpc-chip tog" data-toggle="rOpen" aria-pressed="${S.rOpen}">Not handled yet</button><span class="vpc-count">${rows.length} of ${R.length}</span></div></div>
         <div class="vpc-list">${R.length ? (rows.map(card).join('') || '<div class="vpc-empty">No requests match these filters.</div>') : '<div class="vpc-empty">No requests yet. The research agent adds public requests from the last 24 hours every morning.</div>'}</div>`;
     };
 
@@ -606,6 +612,7 @@ async function renderCRM() {
       el.querySelectorAll('[data-pri]').forEach((b) => b.addEventListener('click', () => { S.pri = b.dataset.pri; draw(); }));
       el.querySelectorAll('[data-rtype]').forEach((b) => b.addEventListener('click', () => { S.rType = b.dataset.rtype; draw(); }));
       el.querySelectorAll('[data-rplat]').forEach((b) => b.addEventListener('click', () => { S.rPlat = b.dataset.rplat; draw(); }));
+      el.querySelectorAll('[data-rservice]').forEach((b) => b.addEventListener('click', () => { S.rService = b.dataset.rservice; draw(); }));
       el.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => { S[b.dataset.toggle] = !S[b.dataset.toggle]; draw(); }));
       const search = el.querySelector('.vpc-search');
       if (search) search.addEventListener('input', () => { S.q = search.value; clearTimeout(wire.t); wire.t = setTimeout(() => { const pos = search.selectionStart; draw(); const s2 = root().querySelector('.vpc-search'); if (s2) { s2.focus(); s2.setSelectionRange(pos, pos); } }, 250); });

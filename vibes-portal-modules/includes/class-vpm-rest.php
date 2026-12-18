@@ -39,7 +39,7 @@ final class VPM_REST {
 
     // ======================= Prospects CRM (2026-11) =======================
     private const PROSPECT_FIELDS = ['name','sector','city','priority','why','pitch','source','website','instagram','email','phone','contactNote','emailSubject','emailBody','addedBy'];
-    private const REQUEST_FIELDS = ['title','type','platform','need','fit','poster','location','budget','postedAt','deadline','howToRespond','url','countryVerified','addedBy'];
+    private const REQUEST_FIELDS = ['title','type','platform','need','fit','poster','location','budget','postedAt','deadline','howToRespond','url','countryVerified','addedBy','services','service'];
     private const ENRICH_FIELDS = ['website','instagram','email','phone','contactNote','emailSubject','emailBody'];
     private const PROSPECT_STATUSES = ['New','Contacted','Replied','Won','Not a fit'];
     private const REQUEST_STATUSES = ['New','Applied','In talks','Won','Not a fit'];
@@ -165,6 +165,27 @@ final class VPM_REST {
     }
 
     public static function prospects_agent_key() { self::no_cache(); return rest_ensure_response(['key' => (string) get_option('vpm_agent_key', '')]); }
+
+    public static function backfill_request_services() {
+        global $wpdb; self::no_cache();
+        $table = self::table('prospects');
+        $rows = $wpdb->get_results($wpdb->prepare('SELECT id, data FROM ' . $table . ' WHERE kind=%s', 'request'), ARRAY_A) ?: [];
+        $changed = 0;
+        foreach ($rows as $row) {
+            $data = self::json_array($row['data']);
+            if (!empty($data['services']) || !empty($data['service'])) continue;
+            $extra = is_array($data['extra'] ?? null) ? $data['extra'] : [];
+            $promoted = false;
+            foreach (['services', 'service'] as $field) {
+                if (!empty($extra[$field])) { $data[$field] = $extra[$field]; unset($extra[$field]); $promoted = true; }
+            }
+            if (!$promoted) continue;
+            $data['extra'] = $extra;
+            $wpdb->update($table, ['data' => wp_json_encode($data), 'updated_at' => current_time('mysql')], ['id' => (int) $row['id']]);
+            $changed++;
+        }
+        return rest_ensure_response(['checked' => count($rows), 'updated' => $changed]);
+    }
 
     public static function agent_brief() {
         global $wpdb; self::no_cache();
@@ -391,6 +412,14 @@ final class VPM_REST {
         ]);
         register_rest_route(self::NS, '/crm/agent-key', [
             'methods' => 'GET', 'callback' => [self::class, 'prospects_agent_key'], 'permission_callback' => static fn() => current_user_can('manage_options'),
+        ]);
+        // One-off: 'services'/'service' were stripped into the generic "extra" bucket
+        // before REQUEST_FIELDS included them (2026-12-18). Promotes them back to
+        // top-level on already-stored request rows so the CRM service filter works
+        // immediately, instead of waiting for the next scheduled agent sync to
+        // naturally re-patch each row. Safe to remove once run.
+        register_rest_route(self::NS, '/crm/backfill-request-services', [
+            'methods' => 'POST', 'callback' => [self::class, 'backfill_request_services'], 'permission_callback' => static fn() => current_user_can('manage_options'),
         ]);
         register_rest_route(self::NS, '/agent/brief', [
             'methods' => 'GET', 'callback' => [self::class, 'agent_brief'], 'permission_callback' => static fn(WP_REST_Request $request) => self::agent_auth($request) || self::crm(),

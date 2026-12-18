@@ -587,14 +587,18 @@ body:has(.vpm-connect-page) .vpm-compose{grid-template-columns:minmax(0,1fr) 34p
   .vtp-nav-more{display:flex;cursor:pointer}
   .vtp-nav-more i{width:20px;height:20px;display:grid;place-items:center}
   .vtp-nav-more svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-  .vtp-app.vtp-nav-open .vtp-sidebar nav{display:block!important;position:fixed;left:0;right:0;bottom:66px;max-height:70vh;overflow-y:auto;background:#fff;border-top:1px solid #E7E2EE;border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(27,21,48,.18);padding:12px 12px 16px;z-index:30}
+  .vtp-nav-backdrop{display:none}
+  .vtp-app.vtp-nav-open .vtp-nav-backdrop{display:block;position:fixed;inset:0 0 66px 0;background:rgba(27,21,48,.22);z-index:29;-webkit-tap-highlight-color:transparent}
+  .vtp-app.vtp-nav-open .vtp-sidebar nav{display:block!important;position:fixed;left:0;right:0;bottom:66px;max-height:70vh;overflow-y:auto;background:#fff;border-top:1px solid #E7E2EE;border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(27,21,48,.18);padding:20px 12px 16px;z-index:30;touch-action:pan-y;transition:transform .22s ease;will-change:transform}
+  .vtp-app.vtp-nav-open .vtp-sidebar nav::before{content:"";display:block;width:36px;height:4px;margin:0 auto 10px;border-radius:99px;background:#DCD5E8}
   .vtp-app.vtp-nav-open #vtp-nav .vtp-nav-group{display:grid!important;grid-auto-flow:row!important;grid-auto-columns:auto!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:0 0 10px}
   .vtp-app.vtp-nav-open #vtp-nav .vtp-nav-section-label{display:block;grid-column:1/-1;padding:6px 6px 2px}
-  .vtp-app.vtp-nav-open #vtp-nav a{display:flex!important;flex-direction:row;justify-content:flex-start;align-items:center;gap:10px;padding:10px!important;font-size:14px!important;font-weight:600;min-height:44px;min-width:0;color:#3A3350;border-radius:10px}
-  .vtp-app.vtp-nav-open #vtp-nav a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px!important}
+  .vtp-app.vtp-nav-open #vtp-nav a{display:flex!important;flex-direction:row;justify-content:flex-start;align-items:center;gap:10px;padding:10px!important;font-size:13.5px!important;font-weight:600;min-height:44px;min-width:0;color:#3A3350;border-radius:10px}
+  .vtp-app.vtp-nav-open #vtp-nav a i{flex:0 0 auto}
+  .vtp-app.vtp-nav-open #vtp-nav a span{display:inline!important;overflow:visible;text-overflow:clip;white-space:normal;word-break:break-word;line-height:1.2;font-size:13.5px!important}
   .vtp-app.vtp-nav-open #vtp-nav a.active{background:#F0E9F8;color:#5B2A9A}
-  .vtp-app.vtp-nav-open #vtp-nav a span{display:inline!important}
   .vtp-app.vtp-nav-open .vtp-nav-more{color:#5B2A9A;background:#F0E9F8}
+  body:has(.vtp-app.vtp-nav-open) .vtp-connect-launcher{display:none}
 }
 /* Directory: keep the role badge and email on separate lines. */
 .vtp-org-card .vtp-org-role{display:inline-block;margin:6px 0 4px}

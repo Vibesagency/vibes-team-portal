@@ -144,11 +144,13 @@ body.login .language-switcher{display:none}
         $is_portal_path = (bool) preg_match('#/team-portal/?$#', $path);
         if (!is_page(['team-login', 'team-portal', 'quotation-review', 'project-review']) && !$is_portal_path) return;
         wp_enqueue_style('vtp-fonts', 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap', [], null);
-        wp_enqueue_style('vtp-app', VTP_URL . 'assets/css/portal.css', ['vtp-fonts'], VTP_VERSION);
+        $portal_css_ver = file_exists(VTP_DIR . 'assets/css/portal.css') ? (string) filemtime(VTP_DIR . 'assets/css/portal.css') : VTP_VERSION;
+        $portal_js_ver = file_exists(VTP_DIR . 'assets/js/portal.js') ? (string) filemtime(VTP_DIR . 'assets/js/portal.js') : VTP_VERSION;
+        wp_enqueue_style('vtp-app', VTP_URL . 'assets/css/portal.css', ['vtp-fonts'], $portal_css_ver);
         wp_enqueue_style('vtp-approval', VTP_URL . 'assets/css/approval.css', ['vtp-app'], '0.6.35-our-work-route');
         wp_enqueue_script('vtp-quote-reference', VTP_URL . 'assets/js/quotation-reference.js', [], '0.6.50-location', false);
         if (is_page('team-portal') || $is_portal_path) {
-            wp_enqueue_script('vtp-app', VTP_URL . 'assets/js/portal.js', ['vtp-quote-reference'], VTP_VERSION, true);
+            wp_enqueue_script('vtp-app', VTP_URL . 'assets/js/portal.js', ['vtp-quote-reference'], $portal_js_ver, true);
             wp_localize_script('vtp-app', 'VTP', [
                 'root' => esc_url_raw(rest_url('vibes/v1/')),
                 'nonce' => wp_create_nonce('wp_rest'),

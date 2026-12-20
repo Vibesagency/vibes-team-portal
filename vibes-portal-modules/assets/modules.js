@@ -648,7 +648,15 @@ async function renderCRM() {
     const timer = setInterval(() => {
       if (routeKey() !== target || !moduleRoutes.has(routeKey()) || attempts++ > 40) { clearInterval(timer); return; }
       const view = root(); const child = view && view.firstElementChild;
-      const routeOwned = routeKey(); const owned = child && (child.classList.contains('vpm-message') || (routeOwned === 'crm' && (child.classList.contains('vpc') || child.querySelector('#vpm-lead-discovery'))) || (routeOwned === 'analytics' && child.querySelector('.vpm-stats')) || (routeOwned === 'finance' && child.querySelector('#vpm-payment-form')) || (routeOwned === 'payslips' && child.querySelector('#vpm-payslip-form')) || (routeOwned === 'connect' && child.classList.contains('vpm-connect-page')));
+      const routeOwned = routeKey();
+      // A module page's own render is async (it shows a "vpm-loading" placeholder
+      // while its REST calls are in flight, then replaces it once they resolve).
+      // That placeholder is ours, not a sign the core portal clobbered the view —
+      // treating it as "not owned" caused this watchdog to fire a second, redundant
+      // renderModule() on almost every load (the loading placeholder is very often
+      // still showing at the first 500ms tick), silently wiping and re-rendering
+      // the page a moment after it had already drawn correctly.
+      const owned = child && (child.classList.contains('vpm-message') || child.classList.contains('vpm-loading') || (routeOwned === 'crm' && (child.classList.contains('vpc') || child.querySelector('#vpm-lead-discovery'))) || (routeOwned === 'analytics' && child.querySelector('.vpm-stats')) || (routeOwned === 'finance' && child.querySelector('#vpm-payment-form')) || (routeOwned === 'payslips' && child.querySelector('#vpm-payslip-form')) || (routeOwned === 'connect' && child.classList.contains('vpm-connect-page')));
       // Keep watching while this module route is active. The core portal can
       // finish a delayed route render several seconds later; if it replaces
       // our view with Dashboard, reclaim the route without changing the URL.

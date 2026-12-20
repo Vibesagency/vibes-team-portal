@@ -754,8 +754,8 @@ label.vcx-field input:focus{outline:none;border-color:#c9b3e6;background:#fff;bo
 @media(max-width:520px){.vme-id{padding-top:0}}
 
 /* Presence: clock bar, team panel, attendance */
-.vpc-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:#fff;border-radius:14px;padding:14px 18px;margin:0 0 18px;box-shadow:0 6px 18px rgba(48,67,154,.08);border-left:4px solid #63439a}
-.vtp-d>.vpc-bar{grid-column:1}
+.vpr-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:#fff;border-radius:14px;padding:14px 18px;margin:0 0 18px;box-shadow:0 6px 18px rgba(48,67,154,.08);border-left:4px solid #63439a}
+.vtp-d>.vpr-bar{grid-column:1}
 .vpc-main{display:flex;align-items:center;gap:12px}.vpc-main b{display:block;font-size:.95rem}.vpc-main small{color:#7d768f;font-size:.8rem}
 .vpc-dot{width:12px;height:12px;border-radius:50%;background:#b9b3c7;flex:none}.vpc-dot.work{background:#22a559;box-shadow:0 0 0 5px rgba(34,165,89,.18)}.vpc-dot.brk{background:#e8a317}.vpc-dot.end{background:#306898}
 .vpc-side{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.vpc-btns{display:flex;gap:8px;flex-wrap:wrap}
@@ -794,7 +794,7 @@ label.vcx-field input:focus{outline:none;border-color:#c9b3e6;background:#fff;bo
 .vpc-sure{font-size:.85rem;color:#5d566f}
 
 /* Automatic attendance */
-.vpc-bar[hidden]{display:none}
+.vpr-bar[hidden]{display:none}
 .vpc-pill.bad{background:#fde4de;color:#c2432b}
 .vws-times{display:flex;gap:10px;flex-wrap:wrap}.vws-times label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:#7d768f;flex:1;min-width:120px}
 .vws-days{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}

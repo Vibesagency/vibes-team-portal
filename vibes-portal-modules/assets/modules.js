@@ -2379,9 +2379,16 @@ async function renderCRM() {
     const spots = [];
     document.querySelectorAll('.vmd-head').forEach((h) => spots.push(h));
     const d = document.querySelector('.vtp-d > .vtp-page-head'); if (d) spots.push(d);
-    spots.forEach((h) => { const nx = h.nextElementSibling; if (nx && nx.classList.contains('vpc-bar')) return; const b = document.createElement('section'); b.className = 'vpc-bar'; const html = barHtml(); b.innerHTML = html; b.hidden = !html; h.after(b); });
+    // "vpr-bar", not "vpc-bar": the CRM module's own filter bar (requestsView/
+    // prospectsView) uses the class "vpc-bar" too. paintBars() below repaints by
+    // class name alone with no scoping, so when both happened to share a class,
+    // paintBars() periodically (every ping(), including the very first one on
+    // page load) wiped out and hid the CRM filter bar wherever it was open,
+    // a few seconds after the page loaded or the tab was switched to — exactly
+    // the "the Requests tab's filters disappear after a few seconds" bug.
+    spots.forEach((h) => { const nx = h.nextElementSibling; if (nx && nx.classList.contains('vpr-bar')) return; const b = document.createElement('section'); b.className = 'vpr-bar'; const html = barHtml(); b.innerHTML = html; b.hidden = !html; h.after(b); });
   };
-  const paintBars = () => { document.querySelectorAll('.vpc-bar').forEach((b) => { const html = barHtml(); b.innerHTML = html; b.hidden = !html; }); };
+  const paintBars = () => { document.querySelectorAll('.vpr-bar').forEach((b) => { const html = barHtml(); b.innerHTML = html; b.hidden = !html; }); };
 
   /* Team panel (managers and admin) */
   const PILL = {working: ['Working', 'work'], idle: ['Idle', 'brk'], not_online: ['Not online', 'bad'], before: ['Starts later', 'idle'], ended: ['Shift ended', 'end'], absent: ['Absent', 'bad'], off: ['Day off', 'lv'], leave: ['On leave', 'lv'], no_schedule: ['No hours set', 'brk']};
